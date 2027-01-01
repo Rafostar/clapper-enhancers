@@ -17,7 +17,7 @@
 
 import io
 
-def _add_x_media(manifest, fmt):
+def _add_x_media(manifest, fmt, highest_preference):
     acodec = None if fmt['acodec'] == 'none' else fmt['acodec']
     media_type = 'AUDIO' if acodec else 'CLOSED-CAPTIONS'
 
@@ -34,7 +34,9 @@ def _add_x_media(manifest, fmt):
         lang = language.split('-')[0]
         manifest.write(f',LANGUAGE="{lang}"')
         manifest.write(f',NAME="{language}"')
-        is_default = 'YES' if (fmt.get('language_preference') or 0) > 0 else 'NO'
+        # Dubs can have a positive preference too, the original audio has the highest
+        preference = fmt.get('language_preference') or 0
+        is_default = 'YES' if preference > 0 and preference == highest_preference else 'NO'
     else:
         manifest.write(f',NAME="Default"')
 
@@ -83,6 +85,8 @@ def _add_x_stream_inf(manifest, fmt, audio, captions):
     manifest.write(f'\n{url}')
 
 def _insert_streams(manifest, formats, matches):
+    highest_preference = max((fmt.get('language_preference') or 0) for fmt in formats)
+
     for fmt in formats:
         have_bandwidth = (fmt.get('tbr') != None)
 
@@ -97,7 +101,7 @@ def _insert_streams(manifest, formats, matches):
 
             _add_x_stream_inf(manifest, fmt, audio, captions)
         else:
-            _add_x_media(manifest, fmt)
+            _add_x_media(manifest, fmt, highest_preference)
 
 def _add_streams(manifest, info, vcoding, acoding):
     formats = []
